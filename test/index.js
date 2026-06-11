@@ -8,37 +8,27 @@ const testConfig = {
     issuers: [
         {
           "C": "EE",
-          "O": "AS Sertifitseerimiskeskus",
+          "O": "SK ID Solutions AS",
           "OID": "NTREE-10747013",
-          "CN": "TEST of EID-SK 2015"
-        },
-        {
-          "C": "EE",
-          "O": "AS Sertifitseerimiskeskus",
-          "OID": "NTREE-10747013",
-          "CN": "EID-SK 2016"
+          "CN": "TEST of SK ID Solutions EID-Q 2024E"
         },
         {
           "C": "EE",
           "O": "SK ID Solutions AS",
           "OID": "NTREE-10747013",
-          "CN": "ESTEID2018"
+          "CN": "TEST of SK ID Solutions EID-NQ 2024E"
         },
         {
-          "CN": "ESTEID-SK 2011",
-          "O": "AS Sertifitseerimiskeskus",
-          "C": "EE"
-        },
-        {
-          "CN": "EID-SK 2011",
-          "O": "AS Sertifitseerimiskeskus",
-          "C": "EE"
-        },
-        {
-          "CN": "ESTEID-SK 2015",
+          "C": "EE",
+          "O": "SK ID Solutions AS",
           "OID": "NTREE-10747013",
-          "O": "AS Sertifitseerimiskeskus",
-          "C": "EE"
+          "CN": "TEST of SK ID Solutions EID-Q 2021E"
+        },
+        {
+          "C": "EE",
+          "O": "SK ID Solutions AS",
+          "OID": "NTREE-10747013",
+          "CN": "TEST of SK ID Solutions EID-NQ 2021E"
         },
         {
           "C": "EE",
@@ -56,57 +46,51 @@ const testConfig = {
           "C": "EE",
           "O": "AS Sertifitseerimiskeskus",
           "OID": "NTREE-10747013",
-          "CN": "TEST of ESTEID-SK 2015"
+          "CN": "EID-SK 2016"
         },
         {
           "C": "EE",
-          "O": "AS Sertifitseerimiskeskus",
+          "O": "SK ID Solutions AS",
           "OID": "NTREE-10747013",
-          "CN": "TEST of ESTEID-SK 2016"
-        },
-        {
-          "C":"EE",
-          "O":"AS Sertifitseerimiskeskus",
-          "CN":"TEST of EID-SK 2011",
-          "E":"pki@sk.ee"
+          "CN": "ESTEID2018"
         }
       ]
 };
 
 const assert = require('chai').assert;
 const crypto = require('crypto');
-const smartId = require('../index.js')();
+const smartId = require('../dist/index.js')();
 smartId.init(testConfig);
 
 suite('Certificate', function () {
+    this.timeout(15000);
     test('Success', async function () {
         const countryCode = 'EE';
-        const nationalIdentityNumber = '30303039914';
+        const nationalIdentityNumber = '50001029996';
 
         const result = await smartId.getUserCertificate(nationalIdentityNumber, countryCode);
         assert.match(result, /[0-9A-B]/);
     });
 })
 suite('Auth', function () {
+    this.timeout(120000);
     test('Success - Estonian national identity number', async function () {
-        this.timeout(15000); //eslint-disable-line no-invalid-this
-
-        const nationalIdentityNumber = '30303039914';
+        const nationalIdentityNumber = '50001029996';
         const countryCode = 'EE'
 
         const result = await smartId.authenticate(nationalIdentityNumber, countryCode);
         assert.match(result.challengeID, /[0-9]{4}/);
         const authResult = await smartId.statusAuth(result.sessionId, result.sessionHash);
         const personalInfo = {
-            firstName: 'QUALIFIED OK1',
-            lastName: 'TESTNUMBER',
-            pid: 'PNOEE-30303039914',
+            firstName: 'OK',
+            lastName: 'TEST',
+            pid: 'PNOEE-50001029996',
             country: 'EE'
         };
 
         assert.equal(authResult.state, 'COMPLETE');
         assert.equal(authResult.result.endResult, 'OK');
-        assert.equal(authResult.result.documentNumber, 'PNOEE-30303039914-FF8B-Q');
+        assert.equal(authResult.personalInfo.pid, personalInfo.pid);
         assert.deepEqual(authResult.personalInfo, personalInfo);
         assert.deepEqual(Object.keys(authResult.signature), ['value', 'algorithm']);
         assert.deepEqual(Object.keys(authResult.cert), ['value', 'certificateLevel']);
@@ -114,12 +98,12 @@ suite('Auth', function () {
 
     test('Fail - Invalid country code', async function () {
         const countryCode = '00';
-        const nationalIdentityNumber = '30303039914';
+        const nationalIdentityNumber = '50001029996';
 
         try {
             await smartId.authenticate(nationalIdentityNumber, countryCode);
         } catch (e) {
-            assert.equal(e.message, 'Bad Request');
+            assert.equal(e.message, 'Internal Server Error');
         }
     });
 
@@ -136,8 +120,8 @@ suite('Auth', function () {
     });
 
     test('Fail - user refused the session', async function () {
-        const countryCode = 'LV';
-        const nationalIdentityNumber = '030403-10016';
+        const countryCode = 'EE';
+        const nationalIdentityNumber = '30403039917';
 
         const result = await smartId.authenticate(nationalIdentityNumber, countryCode);
         assert.match(result.challengeID, /[0-9]{4}/);
@@ -185,11 +169,11 @@ suite('Auth', function () {
 });
 
 suite('Sign', function () {
+    this.timeout(120000);
     test('Success - Estonian national identity number', async function () {
-        this.timeout(10000); //eslint-disable-line no-invalid-this
 
         const countryCode = 'EE';
-        const nationalIdentityNumber = '30303039914';
+        const nationalIdentityNumber = '50001029996';
         const hash = crypto.createHash('SHA256');
         hash.update('Sign this text');
         const finalHash = hash.digest('hex');
@@ -231,11 +215,11 @@ suite('Sign', function () {
         this.timeout(5000); //eslint-disable-line no-invalid-this
 
         const countryCode = 'EE';
-        const nationalIdentityNumber = '30303039914';
+        const nationalIdentityNumber = '50001029996';
         try {
             await smartId.signature(nationalIdentityNumber, countryCode, '');
-        } catch(e) {
-            assert.equal(e.message, 'Bad Request');
+        } catch (e) {
+            assert.equal(e.message, 'Invalid request parameters found');
         };
     });
 

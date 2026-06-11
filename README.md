@@ -1,69 +1,116 @@
-# Simple Smart-ID rest client for node
+# Simple Smart-ID rest client for Node.js
 
-## Install
-```
+A modern, TypeScript-based client for the Smart-ID REST API.
+
+## Features
+- Full TypeScript support with type definitions.
+- Class-based API with backward-compatible factory function.
+- Uses `axios` for robust HTTP requests.
+- Comprehensive certificate and signature validation.
+- Supports both RSA and ECC (Elliptic Curve) signatures.
+
+## Installation
+```bash
 npm install smart-id-rest
-```
-
-## Run tests
-```
-npm test
 ```
 
 ## Usage
 
-### Configure client
-```javascript
-const smartIdClient = require('smart-id-rest')();
+### TypeScript / ES Modules
+```typescript
+import { SmartId, SmartIdOptions } from 'smart-id-rest';
 
-smartIdClient.init({
-    hostname: "{hostname}",
-    apiPath: "{apiPath}",
-    relyingPartyUUID: "{relyingPartyUUID}",
-    replyingPartyName: "{replyingPartyName}",
-    issuers: [{
+const options: SmartIdOptions = {
+    hostname: "sid.demo.sk.ee",
+    apiPath: "/smart-id-rp/v1",
+    relyingPartyUUID: "00000000-0000-0000-0000-000000000000",
+    relyingPartyName: "DEMO",
+    issuers: [
+        {
           "C": "EE",
           "O": "AS Sertifitseerimiskeskus",
           "OID": "NTREE-10747013",
           "CN": "TEST of EID-SK 2015"
-        }...]
+        }
+    ]
+};
+
+const smartId = new SmartId(options);
+```
+
+### CommonJS (Backward Compatible)
+```javascript
+const smartId = require('smart-id-rest')();
+
+smartId.init({
+    hostname: "sid.demo.sk.ee",
+    apiPath: "/smart-id-rp/v1",
+    relyingPartyUUID: "00000000-0000-0000-0000-000000000000",
+    relyingPartyName: "DEMO", // Corrected typo (relying vs replying)
+    issuers: [...]
 });
 ```
 
 ### Authenticate
 ```javascript
-const result = await smartId.authenticate(nationalIdentityNumber, countryCode);
-const authResult = await smartId.statusAuth(result.sessionId, result.sessionHash);
-/*
-    authResult contains response from API, see https://github.com/SK-EID/smart-id-documentation#464-response-structure
-*/
-const personalInfo = await smartId.getCertUserData(authResult.cert.value);
-/* personalInfo with structure:
-    {
-        firstName: subject.GivenName,
-        lastName: subject.SurName,
-        pid,
-        country: subject.Country
+try {
+    const result = await smartId.authenticate(nationalIdentityNumber, countryCode);
+    console.log(`Challenge ID: ${result.challengeID}`);
+    
+    // Poll for status
+    const authResult = await smartId.statusAuth(result.sessionId, result.sessionHash);
+    
+    if (authResult.result.endResult === 'OK') {
+        console.log('Authentication successful');
+        console.log('User Info:', authResult.personalInfo);
     }
-*/
+} catch (error) {
+    if (error.name === 'SmartIdError') {
+        console.error(`Smart-ID error: ${error.message} (Code: ${error.code})`);
+    } else {
+        console.error('Unexpected error:', error);
+    }
+}
 ```
 
 ### Sign
-
-This is basic example for signing, if the desired result is to sign a bdoc or asice container, see [undersign](https://github.com/moll/js-undersign). Example usages [citizenos](https://github.com/citizenos/citizenos-api) or [rahvaalgatus](https://github.com/rahvaalgatus/rahvaalgatus)
-
 ```javascript
-const hash = crypto.createHash('SHA256');
-hash.update('Sign this text');
-const finalHash = hash.digest('hex');
+const crypto = require('crypto');
+const hash = crypto.createHash('sha256').update('Sign this text').digest();
+const sessionHash = hash.toString('base64');
 
-const result = await smartId.signature(nationalIdentityNumber, countryCode, Buffer.from(finalHash, 'hex').toString('base64'));
+const result = await smartId.signature(nationalIdentityNumber, countryCode, sessionHash);
 const signResult = await smartId.statusSign(result.sessionId);
-/*
-    signResult contains response from API, see https://github.com/SK-EID/smart-id-documentation#464-response-structure
-*/
+
+if (signResult.result.endResult === 'OK') {
+    console.log('Signature successful');
+    console.log('Signature value:', signResult.signature.value);
+}
+```
+
+## API
+
+### `SmartId` Class
+- `constructor(options?: SmartIdOptions)`
+- `init(options: SmartIdOptions): void`
+- `authenticate(pid: string, countryCode?: string): Promise<AuthenticationResponse>`
+- `getSessionStatus(sessionId: string, timeoutMs?: number): Promise<SessionStatusResponse>`
+- `statusAuth(sessionId: string, sessionHash: string, timeoutMs?: number): Promise<SessionStatusResponse>`
+- `getUserCertificate(pid: string, countryCode?: string): Promise<string>`
+- `signature(pid: string, countryCode: string, sessionHash: string): Promise<SignatureResponse>`
+- `statusSign(sessionId: string, timeoutMs?: number): Promise<SessionStatusResponse>`
+
+## Development
+
+### Run tests
+```bash
+npm test
+```
+
+### Build
+```bash
+npm run build
 ```
 
 ## Credits
-
-* [CitizenOS](https://citizenos.com) for funding the development
+* [CitizenOS](https://citizenos.com) for funding the development.
