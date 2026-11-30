@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import encoder from 'utf8';
 
 export const createHash = (input: string | Buffer = '', hashType: string = 'sha256'): string => {
-    const inputStr = input.toString();
+    const inputStr = input.toString() || crypto.randomBytes(32).toString('hex');
     const hash = crypto.createHash(hashType);
     hash.update(encoder.encode(inputStr));
     return hash.digest('hex');
